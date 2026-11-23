@@ -1,5 +1,14 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-  package="dk.cachet.activity_recognition_flutter">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
+
+    <!-- Declared here so that apps using the plugin do not have to repeat them.
+         The optional foreground service is NOT declared, see the README. -->
+    <application>
+        <receiver
+            android:name=".ActivityRecognizedBroadcastReceiver"
+            android:exported="false" />
+    </application>
+
 </manifest>

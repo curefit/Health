@@ -1,32 +1,61 @@
 # Activity Recognition
 
-[![pub package](https://img.shields.io/pub/v/activity_recognition_flutter.svg)](https://pub.dartlang.org/packages/activity_recognition)
+[![pub package](https://img.shields.io/pub/v/activity_recognition_flutter.svg)](https://pub.dev/packages/activity_recognition_flutter)
 
 Activity recognition plugin for Android and iOS. Only working while App is running (= not terminated by the user or OS).
+
+The communication with the native platforms is defined in [`pigeons/messages.dart`](pigeons/messages.dart)
+and generated with [Pigeon](https://pub.dev/packages/pigeon). Regenerate it after
+changing that file with:
+
+```sh
+dart run pigeon --input pigeons/messages.dart
+```
+
+The iOS implementation is a Swift package (`ios/activity_recognition_flutter/`).
+CocoaPods is no longer supported, so consuming apps must use Swift Package
+Manager. See [iOS](#ios) below.
 
 
 ## Configuration
 
-### Android 
+### Android
 
-Add the following entries inside the `<manifest>` tag:
+The permissions the plugin requires and the broadcast receiver it relies on
+are declared by the plugin.
+
+You still have to request the `ACTIVITY_RECOGNITION` runtime permission before
+listening to the stream -- see [Usage](#usage) below.
+
+#### Foreground service (optional)
+
+`activityStream(runForegroundService: true)` starts a foreground service that
+keeps detections arriving while the app is in the background. It is opt-in,
+because a foreground service type has to be declared to Google Play. Apps that
+use it add this to their `AndroidManifest.xml`:
 
 ```xml
-<uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-<uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+
+<application>
+    <service
+        android:name="dk.carp.activity_recognition_flutter.ForegroundService"
+        android:exported="false"
+        android:foregroundServiceType="health" />
+</application>
 ```
 
-Next, add the plugin's service inside the `<application>` tag:
+Then declare the "Health" foreground service type in the Play Console under
+App content → Foreground service permissions.
 
-```xml
-<receiver android:name="dk.cachet.activity_recognition_flutter.ActivityRecognizedBroadcastReceiver"/>
-<service
-   android:name="dk.cachet.activity_recognition_flutter.ActivityRecognizedService"
-   android:permission="android.permission.BIND_JOB_SERVICE"
-   android:exported="true"/>
-<service android:name="dk.cachet.activity_recognition_flutter.ForegroundService" />
-```
+If `runForegroundService: true` is passed without declaring the service in the
+manifest, Android will not start it (a warning is logged). On Android 14+,
+`ACTIVITY_RECOGNITION` must be granted before starting the foreground service,
+and `POST_NOTIFICATIONS` is needed on Android 13+ for the notification to show.
+
+Apps that already run their own foreground service (e.g. for location) do not
+need this one.
 
 #### Known Android quirks
 
@@ -37,7 +66,19 @@ This package uses the Android Embedding API v2. In order to use this in pre-Flut
 
 ### iOS 
 
-An iOS app linked on or after iOS 10.0 must include usage description keys in its `Info.plist` file for the types of data it needs. Failure to include these keys will cause the app to crash.
+This plugin ships only as a Swift package, so your app must use Swift Package
+Manager. It is enabled by default on Flutter 3.44 and later; if you turned it
+off, re-enable it with:
+
+```sh
+flutter config --enable-swift-package-manager
+```
+
+If your app still has CocoaPods integration, see
+[Flutter Swift Package Manager guide](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers)
+for details.
+
+An iOS app linked on must include usage description keys in its `Info.plist` file for the types of data it needs. Failure to include these keys will cause the app to crash.
 To access motion and fitness data specifically, it must include `NSMotionUsageDescription`, like this:
 
 ```xml
@@ -63,7 +104,6 @@ Each detected activity will have an activity type, which is one of the following
 * TILTING
 * UNKNOWN
 * WALKING
-* INVALID (used for parsing errors)
 
-As well as a confidence expressed in percentages (i.e. a value from 0-100).
-
+As well as a confidence expressed in percentages (i.e. a value from 0-100), and
+the timestamp of the detection as reported by the platform.
